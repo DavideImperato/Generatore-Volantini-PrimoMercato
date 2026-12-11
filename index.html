@@ -37,7 +37,7 @@ textarea{resize:vertical}
 .sw{display:flex;align-items:center;gap:10px;margin:12px 0 0;font-size:14px;font-weight:400;color:var(--ink)}
 .sw input{accent-color:var(--p);width:18px;height:18px}
 .box{background:#F8F4FA;border-radius:14px;padding:14px;margin-bottom:16px}
-.pi{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:#fff;border:1px solid var(--line);margin-bottom:8px}
+.pi.ov{outline:2px dashed var(--p);outline-offset:2px}.gp{color:#b9a6c3;cursor:grab;letter-spacing:-2px}.pi{cursor:grab;display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:#fff;border:1px solid var(--line);margin-bottom:8px}
 .pi img{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#F8F4FA}
 .pi div{flex:1;min-width:0}.pi b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pi small{color:#6b5a74}.pi button{border:0;background:none;color:var(--p);font-weight:600;cursor:pointer;padding:4px}
@@ -201,6 +201,7 @@ textarea{resize:vertical}
       <div style="display:flex;gap:8px;margin-top:14px"><button class="btn p" id="sv" style="flex:1">Salva prodotto</button><button class="btn" id="cl">Annulla</button></div>
     </div>
     <div style="display:flex;gap:8px;margin-bottom:10px"><input type="text" id="q" placeholder="Cerca nell'elenco"><button class="btn s" id="da">Svuota</button></div>
+    <p id="oh" style="font-size:12px;color:#8a4b00;margin:0 0 10px"></p>
     <div id="pl"></div>
   </div>
 </aside>
@@ -300,7 +301,7 @@ async function dlPdf(){
 function sync(){
  $$('[data-v]').forEach(b=>b.classList.toggle('on',String(cfg[b.dataset.k])==b.dataset.v));
  $('#gp').hidden=$('#gpp').hidden=cfg.fmt!='A4';$('#lp').src=cfg.logo||LOGO;
- const sm=cfg.tpl=='simple';$$('[data-pro]').forEach(e=>e.hidden=sm);$('#lpp').textContent=sm?'Prezzo € *':'Promo € *';$('#lcd').textContent=sm?'Badge':'Condizioni';
+ const sm=cfg.tpl=='simple';$$('[data-pro]').forEach(e=>e.hidden=sm);$('#lpp').textContent=sm?'Prezzo € *':'Promo € *';$('#oh').textContent=!sm&&cfg.group?"Con «Raggruppa per categoria» attivo l'ordine vale dentro ogni categoria: disattivalo per un ordine libero.":'';$('#lcd').textContent=sm?'Badge':'Condizioni';
  $('#th').textContent=sm?'Card verticali con bordo colorato: titolo, sottotitolo, foto grande, badge e prezzo in evidenza. Prima pagina con logo, validità e titolo a tutta larghezza.':'Card complete con categoria, sconto, prezzo barrato e condizioni. Prima pagina con macchia viola.';
  $('#ch').textContent=sm?'Colonne: Titolo, Sottotitolo, Prezzo, Badge, URL foto. Separatore , o ;':'Colonne: Titolo, Sottotitolo, Categoria, Prezzo regolare, Prezzo promo, Condizioni, URL foto. Separatore , o ;';$('#cnt').textContent=prods.length;
 }
@@ -321,7 +322,7 @@ addEventListener('resize',()=>{clearTimeout(window._r);window._r=setTimeout(rend
 /* Prodotti */
 function list(){
  const q=$('#q').value.toLowerCase(),L=prods.filter(p=>(p.title+p.cat).toLowerCase().includes(q));
- $('#pl').innerHTML=L.length?L.map(p=>`<div class="pi"><img src="${esc(p.img||PH)}" alt=""><div><b>${esc(p.title)}</b><small>${esc(cfg.tpl=='simple'?p.sub:p.cat)} · ${cfg.tpl=='pro'&&p.reg?'<s>€'+eur(p.reg)+'</s> ':''}<strong style="color:var(--p)">€${eur(p.promo)}</strong></small></div><button onclick="editP('${p.id}')">Modifica</button><button onclick="delP('${p.id}')">Elimina</button></div>`).join(''):'<p style="color:#6b5a74;text-align:center">Nessun prodotto. Aggiungine uno o importa un CSV.</p>';
+ $('#pl').innerHTML=L.length?L.map(p=>`<div class="pi" draggable="true" data-id="${p.id}"><span class="gp" title="Trascina per ordinare">⋮⋮</span><img src="${esc(p.img||PH)}" alt=""><div><b>${esc(p.title)}</b><small>${esc(cfg.tpl=='simple'?p.sub:p.cat)} · ${cfg.tpl=='pro'&&p.reg?'<s>€'+eur(p.reg)+'</s> ':''}<strong style="color:var(--p)">€${eur(p.promo)}</strong></small></div><button onclick="mv('${p.id}',-1)" title="Sposta su">▲</button><button onclick="mv('${p.id}',1)" title="Sposta giù">▼</button><button onclick="editP('${p.id}')" title="Modifica">✎</button><button onclick="delP('${p.id}')" title="Elimina">✕</button></div>`).join(''):'<p style="color:#6b5a74;text-align:center">Nessun prodotto. Aggiungine uno o importa un CSV.</p>';
 }
 function clr(){edit='';['pt','pu','pr','pp','pd','pi'].forEach(i=>$('#'+i).value='');$('#pf').value='';$('#fh').textContent='Nuovo prodotto';$('#sv').textContent='Salva prodotto'}
 function editP(id){const p=prods.find(x=>x.id==id);if(!p)return;edit=id;$('#pt').value=p.title;$('#pu').value=p.sub;$('#pc').value=p.cat;$('#pr').value=p.reg||'';$('#pp').value=p.promo;$('#pd').value=p.cond;$('#pi').value=p.img.startsWith('data:')?'':p.img;$('#fh').textContent='Modifica prodotto';$('#sv').textContent='Aggiorna prodotto';$('#pt').focus()}
@@ -349,6 +350,12 @@ $('#tpl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObje
 
 $('#lf').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,800/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);cfg.logo=c.toDataURL('image/png');upd()};i.src=r.result};r.readAsDataURL(f)};
 $('#lr').onclick=()=>{cfg.logo='';upd()};
+function mv(id,d){const a=prods.findIndex(p=>p.id==id),b=a+d;if(a<0||b<0||b>=prods.length)return;[prods[a],prods[b]]=[prods[b],prods[a]];upd()}
+let dragId='';const PL=$('#pl');
+PL.addEventListener('dragstart',e=>{const r=e.target.closest('.pi');if(!r)return;dragId=r.dataset.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragId);setTimeout(()=>r.style.opacity=.4,0)});
+PL.addEventListener('dragover',e=>{const r=e.target.closest('.pi');if(!r||!dragId)return;e.preventDefault();$$('.pi.ov').forEach(x=>x.classList.remove('ov'));r.classList.add('ov')});
+PL.addEventListener('drop',e=>{const r=e.target.closest('.pi');if(!r||!dragId)return;e.preventDefault();const a=prods.findIndex(p=>p.id==dragId),b=prods.findIndex(p=>p.id==r.dataset.id);dragId='';if(a<0||b<0||a==b){list();return}const[m]=prods.splice(a,1);prods.splice(b,0,m);upd()});
+PL.addEventListener('dragend',()=>{dragId='';list()});
 /* Backup */
 $('#bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({cfg,prods})],{type:'application/json'}));a.download='volantino-primomercato-'+new Date().toISOString().slice(0,10)+'.json';a.click()};
 $('#ji').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{
